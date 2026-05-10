@@ -1,0 +1,19 @@
+node_modules
+.next
+out
+dist
+.env
+.env.local
+.DS_Store
+*.log
+.vercel
+.idea
+.vscode
+coverage
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# User-uploaded sample floor plans (not source code)
+FloorPlan.png
+*.local.png
+
