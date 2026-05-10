@@ -233,6 +233,102 @@ DesignMyHomeAI/
 └── README.md
 ```
 
+## MVP Path (No AI)
+
+Recommended starting point. Ships the full product loop — upload → questionnaire → 3D design → move/recolor furniture → kitchen designer → export — with **zero AI dependencies**, **~$0 per-project variable cost**, and **~$45/mo fixed infra**. The long-term plan above remains the target; this section only describes what changes to land v1 fast.
+
+### Substitutions vs. the long-term plan
+
+- **Floor-plan parsing CV API → manual trace.**
+  User uploads the floor-plan image as a background layer in the existing `react-konva` editor and traces walls/doors/windows on top. Wall thickness presets (115 mm / 230 mm), 50 mm snap grid, scale-calibration tool (already in the long-term plan). Optional "draw from scratch" mode for users without a plan image.
+- **GPT-4o design-variant generation → curated style packs + rule-based layout engine.**
+  The rule-based layout engine already exists in the long-term plan; the LLM was only choosing which catalog items to feed it. Replace it with hand-authored JSON style packs:
+
+  ```json
+  {
+    "id": "bedroom-scandinavian",
+    "roomType": "bedroom",
+    "style": "scandinavian",
+    "palette": ["#F5F1EA", "#D8C9B6", "#3A3A3A"],
+    "items": [
+      { "category": "bed", "size": "queen", "required": true, "wall": "longest" },
+      { "category": "wardrobe", "type": "sliding", "required": true, "wall": "opposite_bed" },
+      { "category": "side_table", "qty": 2, "required": false },
+      { "category": "study_desk", "required": false, "wall": "window" }
+    ]
+  }
+  ```
+
+  Engine fits the template into the actual room polygon. User picks a style → 3 packs render → they customize.
+- **SDXL mood boards → static curated mood-board images** shipped per style pack.
+- **Server-side photoreal renders → client-side `three.js` canvas snapshot** (already non-AI in the long-term plan; nothing changes).
+
+### What ships in the MVP
+
+Everything that delivers the actual product value:
+
+- Auth, project dashboard, onboarding
+- Floor-plan upload + manual trace + scale calibration
+- Apartment + per-room questionnaire (full Bangalore-specific set)
+- Catalog data model, GLB ingestion script, ~250 seeded items (vs ~150 in long-term — bigger because no AI to fill gaps)
+- ~36 hand-authored style packs (~6 styles × ~6 room types)
+- React Three Fiber 3D scene with movable, snap-aligned, collision-checked furniture
+- Color/material customization with PBR swaps and paint codes
+- Dedicated modular kitchen designer (full module library, constraints engine)
+- Variants compare, BoM, PDF export
+- Millimeter-accurate dimensions throughout
+
+### What's deferred to v2 (the long-term plan)
+
+- `parse-floor-plan` edge function + CubiCasa-class CV provider
+- `generate-design-variants` edge function with GPT-4o vision
+- "Refine this room" LLM calls
+- SDXL mood-board generation
+- Server-side photoreal renders on a GPU node
+
+All deferred items are introduced as **non-blocking enhancements behind feature flags** so the MVP architecture doesn't need to change to absorb them. Suggested re-introduction order:
+
+1. "Auto-detect from photo" button alongside manual tracing (CV provider).
+2. "Design this for me" button using GPT-4o-mini ($0.15/1M in) to pick a style pack + tweak palette — cheapest possible AI usage, ~$0.02/project.
+3. Mood-board generation as a paid premium feature.
+4. Server-side renders only when client-side quality becomes a bottleneck.
+
+### Revised todos for the MVP
+
+These supersede the long-term todo list **only for the MVP milestone**; long-term todos remain valid for v2.
+
+1. Scaffold pnpm monorepo (unchanged from long-term `scaffold`).
+2. Supabase setup — same as long-term `supabase-setup`, minus the `parse-floor-plan` storage bucket assumptions.
+3. Auth + onboarding (unchanged).
+4. **Floor-plan manual trace editor** (replaces `floorplan-upload-parse` + `floorplan-review-editor`): single Konva editor that handles upload, image-as-background, tracing, scale calibration, and "draw from scratch".
+5. Apartment questionnaire (unchanged).
+6. Per-room questionnaire (unchanged).
+7. Catalog schema + ingestion + **~250-item seed** (expanded from long-term `catalog-schema-seed`).
+8. **Style-pack authoring** — JSON schema, ~36 packs, validation script.
+9. **Rule-based layout engine** (extracted from long-term `ai-design-generation`, no LLM call).
+10. Three-scene viewer (unchanged from long-term `three-scene-viewer`).
+11. Furniture interactions (unchanged from long-term `furniture-interactions`).
+12. Color/material customization (unchanged).
+13. Kitchen designer module (unchanged).
+14. Variants compare + share (unchanged).
+15. Export BoM + PDF (unchanged).
+
+### MVP cost summary
+
+- **Variable AI cost: $0/project.**
+- **Fixed infra: ~$45/mo** (Supabase Pro $25 + Vercel Pro $20).
+- **Egress at 1,000 projects/mo: ~$0** (within Supabase 250 GB included).
+- **Total at 1,000 projects/mo: ~$45/mo, ~$0.045/project.**
+  Compare to ~$1,250/mo / ~$1.25/project for the AI-enabled long-term plan at the same volume.
+
+### Migration path to the long-term plan
+
+Because the MVP keeps the same data model, catalog format, and rule-based layout engine, adding the AI pieces later is purely additive:
+
+- The CV provider populates the same `floor_plans.parsed_json` shape that the manual tracer already produces.
+- The LLM design generator emits the same `DesignSpec` JSON that the rule-based layout engine already consumes.
+- No schema migrations, no breaking UI changes — AI features show up as optional buttons.
+
 ## Phased Delivery
 
 The todos below are sized so each one is independently demoable.
